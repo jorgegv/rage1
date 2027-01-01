@@ -1562,9 +1562,11 @@ sub door_text {
 # the hotzones that take the hero from a side of a border to the other
 #
 # - The hero's position along the border does not change when he goes through
-#   it.  The good positions are those where he can go through the two hotzones
+#   it.  The safe positions are those where he can go through the two hotzones
 #   and land on the other side with nothing below him, and the bad ones the
-#   rest of those where he can reach the border
+#   rest of those where he can reach the border.  The good ones are the safe
+#   ones where a door is wanted: not where the user has drawn one, nor in
+#   another color than --auto-hotzone-bgcolor
 #
 # - Each run of good positions is a hole, and its hotzone is as long as the
 #   hole.  But a rule fires when the hero is over $hotzone_min_overlap pixels
@@ -1594,15 +1596,19 @@ sub add_auto_hotzones_on_border {
         }
     }
 
-    my ( @open, @good, @reached );
+    my ( @open, @good, @reached, @bad );
     foreach my $pos ( 0 .. $last_pos ) {
         my @lines = ( $pos .. $pos + $hero - 1 );
         $reached[ $pos ] = can_hero_reach_border( $border, $side, $pos, $width );
-        $open[ $pos ] = ( ( scalar( grep { $drawn[ $_ ] } @lines ) < $hotzone_min_overlap ) and
-            not( grep { $other_color[ $_ ] } @lines ) and
-            is_border_area_free( $border, 0, $obstacle_cells, $pos, $pos + $hero - 1, 0, $width ) and
-            is_border_area_free( $border, 1, $obstacle_cells, $pos, $pos + $hero - 1, 0, $width ) );
-        $good[ $pos ] = ( $open[ $pos ] and can_hero_land( $border, 1 - $side, $pos, $width ) );
+        my $safe = ( is_border_area_free( $border, $side, $obstacle_cells, $pos, $pos + $hero - 1, 0, $width ) and
+            can_hero_land( $border, 1 - $side, $pos, $width ) );
+        my $wanted = not( grep { $drawn[ $_ ] or $other_color[ $_ ] } @lines );
+        # a hole is where there is no obstacle just at the border
+        $open[ $pos ] = ( $wanted and
+            is_border_area_free( $border, 0, $obstacle_cells, $pos, $pos + $hero - 1, 0, 1 ) and
+            is_border_area_free( $border, 1, $obstacle_cells, $pos, $pos + $hero - 1, 0, 1 ) );
+        $good[ $pos ] = ( $wanted and $safe );
+        push @bad, $pos if ( $reached[ $pos ] and not $safe );
     }
 
     # holes that the hero can reach, but where he cannot land on the other side
@@ -1610,7 +1616,7 @@ sub add_auto_hotzones_on_border {
         my ( $first, $last ) = @$run;
         my @reached_in_run = grep { $reached[ $_ ] } ( $first .. $last );
         next if ( not @reached_in_run ) or ( grep { $good[ $_ ] } @reached_in_run );
-        warn sprintf( "** WARNING: No automatic HOTZONE %s: an obstacle or harmful BTILE is less than %d pixels away from the border, and the hero would land on it\n",
+        warn sprintf( "** WARNING: No automatic HOTZONE %s: an obstacle or harmful BTILE is less than %d pixels away from the border, and the hero needs that space\n",
             door_text( $border, $side, $first, $last + $hero - 1 ), $width + $border->{'hero_across'} );
     }
 
@@ -1621,7 +1627,6 @@ sub add_auto_hotzones_on_border {
         # the hotzone $from .. $to fires in the positions from
         # $from - $hero + $hotzone_min_overlap to $to - $hotzone_min_overlap + 1
         my ( $from, $to ) = ( $first, $last + $hero - 1 );
-        my @bad = grep { $reached[ $_ ] and not $good[ $_ ] } ( 0 .. $last_pos );
         foreach my $pos ( @bad ) {
             my $min_from = $pos + $hero - $hotzone_min_overlap + 1;
             my $max_to = $pos + $hotzone_min_overlap - 2;
@@ -1637,14 +1642,13 @@ sub add_auto_hotzones_on_border {
                 ( $best, $best_count ) = ( $pixel, $count ) if ( not defined( $best ) or ( $count < $best_count ) );
             }
             ( $from, $to ) = ( $best, $best );
-            warn sprintf( "** WARNING: The hero can land on an obstacle or harmful BTILE when he goes %s: make the hole %d pixels or more, or put a wall at the side he comes from\n",
+            warn sprintf( "** WARNING: The hero can go through a wall or land on an obstacle or harmful BTILE when he goes %s: make the hole %d pixels or more, or put a wall at the side he comes from\n",
                 door_text( $border, $side, $first, $last + $hero - 1 ), 8 * int( ( 2 * $hero - 2 * $hotzone_min_overlap + 1 + 7 ) / 8 ) )
                 if $best_count;
         }
 
         my ( $x_min, $y_min, $x_max, $y_max ) = border_area_coords( $border, $side, $from, $to, $width );
         push @all_hotzones, {
-            index		=> scalar( @all_hotzones ),
             screen_row		=> $border->{'screens'}[ $side ][0],
             screen_col		=> $border->{'screens'}[ $side ][1],
             global_x_min	=> $x_min,
@@ -1861,7 +1865,7 @@ sub check_drawn_door {
                 can_hero_reach_border( $border, $side, $_, $width ) and
                 not can_hero_land( $border, 1 - $side, $_, $hotzones[ $side ]{'link_width'} ) }
             ( $from - $border->{'hero_along'} + $hotzone_min_overlap .. $to - $hotzone_min_overlap + 1 );
-        warn sprintf( "** WARNING: The hero can land on an obstacle or harmful BTILE when he goes %s, with the hotzone that is drawn there\n",
+        warn sprintf( "** WARNING: The hero can go through a wall or land on an obstacle or harmful BTILE when he goes %s, with the hotzone that is drawn there\n",
             door_text( $border, $side, $from, $to ) ) if scalar( @bad );
     }
 }
@@ -1906,9 +1910,7 @@ foreach my $hotzone ( @matched_hotzones ) {
         # only add the hotzone if the screen contains btiles, not if it's empty
         next if ( not $btile_count_by_screen->[ $screen->{'row'} ][ $screen->{'col'} ] );
 
-        my $index = scalar( @all_hotzones );
         push @all_hotzones, {
-            index		=> $index,
             screen_row		=> $screen->{'row'},
             screen_col		=> $screen->{'col'},
             global_x_min	=> $hotzone->{'x_min'},
@@ -1933,10 +1935,6 @@ foreach my $hotzone ( @matched_hotzones ) {
 
         $split_hotzone_count++;
 
-        # save the indexes that they will have, for future reference
-        my $index_a = scalar( @all_hotzones );
-        my $index_b = $index_a + 1;
-
         # now with the hotzone split...
         my $hotzone_a;
         my $hotzone_b;
@@ -1951,7 +1949,6 @@ foreach my $hotzone ( @matched_hotzones ) {
             my $x_min_b = $screen_b->{'col'} * $screen_width;		# screen B, left border
             my $x_max_b = $hotzone->{'x_max'};
             $hotzone_a = {
-                index		=> $index_a,
                 screen_row	=> $screen_a->{'row'},
                 screen_col	=> $screen_a->{'col'},
                 global_x_min	=> $x_min_a,
@@ -1969,7 +1966,6 @@ foreach my $hotzone ( @matched_hotzones ) {
                 pix_height	=> $hotzone->{'y_max'} - $hotzone->{'y_min'} + 1,
             };
             $hotzone_b = {
-                index		=> $index_b,
                 screen_row	=> $screen_b->{'row'},
                 screen_col	=> $screen_b->{'col'},
                 global_x_min	=> $x_min_b,
@@ -1995,7 +1991,6 @@ foreach my $hotzone ( @matched_hotzones ) {
             my $y_min_b = $screen_b->{'row'} * $screen_height;		# screen B, top border
             my $y_max_b = $hotzone->{'y_max'};
             $hotzone_a = {
-                index		=> $index_a,
                 screen_row	=> $screen_a->{'row'},
                 screen_col	=> $screen_a->{'col'},
                 global_x_min	=> $hotzone->{'x_min'},
@@ -2013,7 +2008,6 @@ foreach my $hotzone ( @matched_hotzones ) {
                 pix_height	=> $y_max_a - $y_min_a + 1,
             };
             $hotzone_b = {
-                index		=> $index_b,
                 screen_row	=> $screen_b->{'row'},
                 screen_col	=> $screen_b->{'col'},
                 global_x_min	=> $hotzone->{'x_min'},
@@ -2050,7 +2044,7 @@ printf "-- %d HOTZONEs were split between screens\n", $split_hotzone_count;
 
 # At this point we have a list of the HOTZONEs found in the main map, with
 # all their own metadata (x_min,y_min), (x_max,y_max) in local and global
-# coords, and the index of the linked one, when applicable
+# coords, and the screen of the linked one, when applicable
 
 printf "-- %d HOTZONEs were identified\n", scalar( @all_hotzones );
 

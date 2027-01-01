@@ -223,7 +223,8 @@ MAPGEN makes a door only **where the hero fits**:
 When it cannot do it well, MAPGEN gives a [warning](#common-mistakes) with the place. Each way
 of a door is looked at on its own: if he can go but not come back, the warning is about the way back.
 
-If you don't want a door there, close the wall with an obstacle.
+There is no automatic door where you have [drawn a hotzone](#doors-that-you-draw) next to the border. If you
+don't want a door, close the wall with an obstacle.
 
 ### Doors that you draw
 
@@ -245,7 +246,7 @@ colour that you give in `--hotzone-color`. This works with and without `--auto-h
 - The rest of the cells that it touches must be black.
 - The green rectangle in the middle of the second screen is a hotzone inside one screen.
 - A door needs 5 pixels or more on each side of the border: the hero is not over a narrower one. And it
-  takes him to the other side also if there is an obstacle where he appears. MAPGEN warns you of both things,
+  takes him to the other side also if there is a wall in the way, or an obstacle where he appears. MAPGEN warns you of both things,
   but it writes the door as you drew it.
 - A hotzone on a screen without BTiles, or across the border with one, is left out. MAPGEN tells you
   which one.
@@ -552,8 +553,8 @@ END_BTILE
 | `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` and `Cell (4,5) (pixel x=42,y=33)` | A hotzone is smaller than 4x4 pixels or is not filled, or there are loose pixels of its colour; or a part of it is [equal to a cell of a tileset](#doors-that-you-draw) | Go to that pixel of the map in your editor, and make it larger or delete it, or use another `--hotzone-color` |
 | `** WARNING: BTILE tiles_r0_cell_r000c004, first found at cell (3,3) (pixel x=24,y=24), has cells filled with the HOTZONE color` | A graphic has cells all of the colour of the hotzones. If you drew a hotzone there, it, or a part of it, was [taken for that BTile](#doors-that-you-draw) | Use another `--hotzone-color`. If it is a graphic and not a hotzone, there is nothing to do |
 | `** WARNING: Hotzone (56,16)-(71,31) left out: no BTILEs in screen (0,1)` | You drew a hotzone on an empty screen, or across the border with one. The numbers are pixels of the map, and the row and the column of the screen | Draw something on that screen, or delete the hotzone |
-| `** WARNING: No automatic HOTZONE from screen (0,0) to (0,1), at pixels y=8..87 of the map: an obstacle or harmful BTILE is less than 24 pixels away from the border` | There is a hole, but no free place for the hero on the screen where he goes, so there is no door that way | Take the obstacle away from the border, or close the hole |
-| `** WARNING: The hero can land on an obstacle or harmful BTILE when he goes from screen (0,0) to (0,1), at pixels y=40..55 of the map` | The hole is too narrow, and only one of the screens has a wall, so the hero can go through from beside the hole. Or a hotzone that you drew takes him to an obstacle | Make the hole of the size that the message says, or put the same wall on the two screens. If you drew it, move the hotzone or the obstacle |
+| `** WARNING: No automatic HOTZONE from screen (0,0) to (0,1), at pixels y=8..87 of the map: an obstacle or harmful BTILE is less than 24 pixels away from the border, and the hero needs that space` | There is a hole, but no free place for the hero, so there is no door that way | Take the obstacle away from the border, or close the hole |
+| `** WARNING: The hero can go through a wall or land on an obstacle or harmful BTILE when he goes from screen (0,0) to (0,1), at pixels y=40..55 of the map` | The hole is too narrow, and only one of the screens has a wall, so the hero can go through from beside the hole. Or a hotzone that you drew takes him through a wall or to an obstacle | Make the hole of the size that the message says, or put the same wall on the two screens. If you drew it, move the hotzone or the obstacle |
 | `** WARNING: Hotzone (124,40)-(127,55) has only 4 pixels at a side of the border` | You drew a door that is too narrow on one side, and the hero cannot go through it that way | Draw it with 8 pixels on each side |
 | `** Error: Hotzone (..)-(..) covers more than 2 screens` | A rectangle on a corner of four screens | Draw one for each border |
 | `** Error: screen(0,7): column 7 is outside of the map (max allowed: 2)` | A line of the `.mapdef` has a wrong position | Correct it. They are screens, not cells, and start at 0 |

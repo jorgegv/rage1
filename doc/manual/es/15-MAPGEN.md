@@ -228,7 +228,8 @@ MAPGEN solo hace una puerta **donde cabe el héroe**:
 Cuando no puede hacerlo bien, MAPGEN da un [aviso](#errores-frecuentes) con el sitio. Cada sentido de
 una puerta se mira por separado: si puede ir pero no volver, el aviso es sobre la vuelta.
 
-Si no quieres una puerta ahí, cierra la pared con un obstáculo.
+No hay puerta automática donde has [dibujado una hotzone](#puertas-que-dibujas-tú) junto al borde. Si no quieres
+una puerta, cierra la pared con un obstáculo.
 
 ### Puertas que dibujas tú
 
@@ -250,7 +251,7 @@ color que indiques en `--hotzone-color`. Esto funciona con `--auto-hotzones` y s
 - El resto de las celdas que toca tiene que ser negro.
 - El rectángulo verde del centro de la segunda pantalla es una hotzone dentro de una sola pantalla.
 - Una puerta necesita 5 píxeles o más a cada lado del borde: sobre una más estrecha, el héroe no está encima. Y
-  lo lleva al otro lado también si hay un obstáculo donde aparece. MAPGEN te avisa de las dos cosas, pero
+  lo lleva al otro lado también si hay una pared en medio, o un obstáculo donde aparece. MAPGEN te avisa de las dos cosas, pero
   escribe la puerta como la dibujaste.
 - Una hotzone en una pantalla sin BTiles, o que cruza el borde con una así, se deja fuera. MAPGEN te dice
   cuál es.
@@ -558,8 +559,8 @@ END_BTILE
 | `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` y `Cell (4,5) (pixel x=42,y=33)` | Una hotzone es más pequeña de 4x4 píxeles o no está rellena, o hay píxeles sueltos de su color; o una parte de ella es [igual a una celda de un tileset](#puertas-que-dibujas-tú) | Ve a ese píxel del mapa en tu editor, y hazla más grande o bórrala, o usa otro `--hotzone-color` |
 | `** WARNING: BTILE tiles_r0_cell_r000c004, first found at cell (3,3) (pixel x=24,y=24), has cells filled with the HOTZONE color` | Un gráfico tiene celdas todas del color de las hotzones. Si dibujaste ahí una hotzone, toda ella o una parte se ha [tomado por ese BTile](#puertas-que-dibujas-tú) | Usa otro `--hotzone-color`. Si es un gráfico y no una hotzone, no hay que hacer nada |
 | `** WARNING: Hotzone (56,16)-(71,31) left out: no BTILEs in screen (0,1)` | Has dibujado una hotzone en una pantalla vacía, o cruzando el borde con una. Los números son píxeles del mapa, y la fila y la columna de la pantalla | Dibuja algo en esa pantalla, o borra la hotzone |
-| `** WARNING: No automatic HOTZONE from screen (0,0) to (0,1), at pixels y=8..87 of the map: an obstacle or harmful BTILE is less than 24 pixels away from the border` | Hay un hueco, pero no hay sitio libre para el héroe en la pantalla a la que va, así que no hay puerta en ese sentido | Aparta el obstáculo del borde, o cierra el hueco |
-| `** WARNING: The hero can land on an obstacle or harmful BTILE when he goes from screen (0,0) to (0,1), at pixels y=40..55 of the map` | El hueco es demasiado estrecho, y solo una de las pantallas tiene pared, así que el héroe puede pasar por un lado del hueco. O una hotzone que has dibujado lo lleva a un obstáculo | Haz el hueco del tamaño que dice el mensaje, o pon la misma pared en las dos pantallas. Si la has dibujado tú, mueve la hotzone o el obstáculo |
+| `** WARNING: No automatic HOTZONE from screen (0,0) to (0,1), at pixels y=8..87 of the map: an obstacle or harmful BTILE is less than 24 pixels away from the border, and the hero needs that space` | Hay un hueco, pero no hay sitio libre para el héroe, así que no hay puerta en ese sentido | Aparta el obstáculo del borde, o cierra el hueco |
+| `** WARNING: The hero can go through a wall or land on an obstacle or harmful BTILE when he goes from screen (0,0) to (0,1), at pixels y=40..55 of the map` | El hueco es demasiado estrecho, y solo una de las pantallas tiene pared, así que el héroe puede pasar por un lado del hueco. O una hotzone que has dibujado lo lleva a través de una pared o a un obstáculo | Haz el hueco del tamaño que dice el mensaje, o pon la misma pared en las dos pantallas. Si la has dibujado tú, mueve la hotzone o el obstáculo |
 | `** WARNING: Hotzone (124,40)-(127,55) has only 4 pixels at a side of the border` | Has dibujado una puerta demasiado estrecha por un lado, y el héroe no puede pasar en ese sentido | Dibújala con 8 píxeles a cada lado |
 | `** Error: Hotzone (..)-(..) covers more than 2 screens` | Un rectángulo en una esquina de cuatro pantallas | Dibuja uno para cada borde |
 | `** Error: screen(0,7): column 7 is outside of the map (max allowed: 2)` | Una línea del `.mapdef` tiene una posición equivocada | Corrígela. Son pantallas, no celdas, y empiezan en 0 |

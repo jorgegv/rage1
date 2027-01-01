@@ -602,7 +602,7 @@ for my $size ( [ 9, 1 ], [ 1, 7 ] ) {
     {
         my $res = $door_map->( $auto, $rows->( 0, $open ), $rows->( 1, '####..####' ) );
         is( $res->{'rules'}, '1 / 1', 'hole of 2 cells, wall at the other side only: a door' );
-        like( $res->{'err'}, qr/^\*\* WARNING: The hero can land on an obstacle or harmful BTILE when he goes from screen \(0,0\) to \(0,1\), at pixels y=40\.\.55 of the map: make the hole 24 pixels or more, or put a wall at the side he comes from\n\z/,
+        like( $res->{'err'}, qr/^\*\* WARNING: The hero can go through a wall or land on an obstacle or harmful BTILE when he goes from screen \(0,0\) to \(0,1\), at pixels y=40\.\.55 of the map: make the hole 24 pixels or more, or put a wall at the side he comes from\n\z/,
             'hole of 2 cells, wall at the other side only: one warning' );
     }
 
@@ -614,9 +614,31 @@ for my $size ( [ 9, 1 ], [ 1, 7 ] ) {
         $check->( 'obstacle where the hero would land', $door_map->( $auto, $rows->( 0, $open ), $r ), '8+29 / 8+80' );
         substr( $r->[ $_ ], 2, 1 ) = '#' for 1 .. 5;
         $check->( 'obstacle all along the landing', $door_map->( $auto, $rows->( 0, $open ), $r ), ' / 8+80',
-            qr/^\*\* WARNING: No automatic HOTZONE from screen \(0,0\) to \(0,1\), at pixels y=8\.\.87 of the map: an obstacle or harmful BTILE is less than 24 pixels away from the border, and the hero would land on it\n\z/ );
+            qr/^\*\* WARNING: No automatic HOTZONE from screen \(0,0\) to \(0,1\), at pixels y=8\.\.87 of the map: an obstacle or harmful BTILE is less than 24 pixels away from the border, and the hero needs that space\n\z/ );
         substr( $r->[ $_ ], 2, 1 ) = 'h' for 1 .. 10;
         $check->( 'harmful all along the landing', $door_map->( $auto, $rows->( 0, $open ), $r ), ' / 8+80', qr/^\*\* WARNING: No automatic HOTZONE from screen \(0,0\) to \(0,1\),[^\n]*\n\z/ );
+    }
+
+    # an obstacle inside a wide hotzone, not at the border itself: on the side
+    # where he goes, and then (from the right) on the side he comes from
+    {
+        my $r = $rows->( 1, $open );
+        substr( $r->[ $_ ], 1, 1 ) = '#' for 1 .. 10;
+        my $res = $door_map->( [ @$auto, '--auto-hotzone-width', 16 ], $rows->( 0, $open ), $r );
+        $check->( 'obstacle inside a wide hotzone', $res, ' / ',
+            qr/^\*\* WARNING: No automatic HOTZONE from screen \(0,0\) to \(0,1\), at pixels y=8\.\.87 of the map: an obstacle or harmful BTILE is less than 32 pixels away from the border, and the hero needs that space\n\z/ );
+        my $l = $rows->( 0, $open );
+        substr( $l->[ $_ ], 14, 1 ) = '#' for 5 .. 10;
+        $res = $door_map->( [ @$auto, '--auto-hotzone-width', 16 ], $l, $rows->( 1, $open ) );
+        is( $res->{'hz'}, '8+32 / 8+21', 'obstacle inside a wide hotzone, on part of the hole: a door in the rest' );
+    }
+
+    # a hole that is not wanted for its colour is no wall: no warning
+    {
+        my ( $l, $r ) = map { $rows->( $_, 't' . $open =~ s/^.//r ) } 0, 1;
+        $check->( '--auto-hotzone-bgcolor, decoration next to a hole', $door_map->( [ @$auto, '--auto-hotzone-bgcolor', '000000' ], $l, $r ), '16+72 / 16+72' );
+        ( $l, $r ) = map { $rows->( $_, '.t..t.....' ) } 0, 1;
+        $check->( '--auto-hotzone-bgcolor, hole of 2 cells between decorations', $door_map->( [ @$auto, '--auto-hotzone-bgcolor', '000000' ], $l, $r ), '24+16 48+40 / 24+16 48+40' );
     }
 
     # --auto-hotzone-width: 5 pixels or more, and the hero must fit next to it
@@ -632,7 +654,7 @@ for my $size ( [ 9, 1 ], [ 1, 7 ] ) {
     $check->( 'drawn hotzone, 4 pixels at a side', $door_map->( [], $rows->( 0, $open ), $rows->( 1, $open ), [ 124, 40, 135, 55 ] ), '40+16 / 40+16',
         qr/^\*\* WARNING: Hotzone \(124,40\)-\(127,55\) has only 4 pixels at a side of the border, and the hero is not over it with less than 5: he cannot go from screen \(0,0\) to \(0,1\), at pixels y=40\.\.55 of the map\n\z/ );
     $check->( 'drawn hotzone, wall at the other side only', $door_map->( [], $rows->( 0, $open ), $rows->( 1, '####..####' ), [ 120, 40, 135, 55 ] ), '40+16 / 40+16',
-        qr/^\*\* WARNING: The hero can land on an obstacle or harmful BTILE when he goes from screen \(0,0\) to \(0,1\), at pixels y=40\.\.55 of the map, with the hotzone that is drawn there\n\z/ );
+        qr/^\*\* WARNING: The hero can go through a wall or land on an obstacle or harmful BTILE when he goes from screen \(0,0\) to \(0,1\), at pixels y=40\.\.55 of the map, with the hotzone that is drawn there\n\z/ );
 
     # an automatic door is not added where the user has drawn one
     $check->( 'drawn hotzone in an open border', $door_map->( $auto, $rows->( 0, '####..####' ), $rows->( 1, '####..####' ), [ 120, 40, 135, 55 ] ), '40+16 / 40+16' );

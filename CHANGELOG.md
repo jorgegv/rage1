@@ -9,11 +9,12 @@
     corner of a screen.  To have none, close it with an obstacle.
   - The black lines of a wall are not a hole any more.
   - A hole with an obstacle or a harmful BTILE just after it has no door that way, or a
-    shorter one.  If the hero can reach it, a warning says where.
+    shorter one where only a part of the hole is free.  A warning says where the hero can
+    reach a hole that has no door.
 - mapgen: `--auto-hotzone-bgcolor` has no default now: without it, the holes can be of any colour.
   `--auto-hotzone-width` must be 5 or more, as the hero is not over a narrower hotzone.
 - mapgen: a warning for the doors that you draw, if the hero cannot fire them or if they can
-  send him to an obstacle.
+  take him through a wall or to an obstacle.
 
 ## 0.8.0 (2027-01-01)
 
