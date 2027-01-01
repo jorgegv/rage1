@@ -50,7 +50,7 @@ forced builds unbooted and `NOBUILD=1 FULL=1 make test-build` boots them.
 
 - JNEXT version the suite runs with: **1.5.52**, the installed `jnext`
   and the release CI installs (`JNEXT_VERSION` in `tests/Makefile`; 1.5.0
-  until 2027-01-01). Up to 1.5.46, debugger script rules that do not fire
+  until 2027-01-01). Before 1.5.51, debugger script rules that do not fire
   slow the emulation down, the soak above all.
 - Reference SD card: the image that `jnext --sdcard-download-confirm`
   makes from the NextZXOS distribution `sn-emulator-26.11a.zip`,

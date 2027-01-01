@@ -3969,7 +3969,7 @@ copy them). The run, with no wait on game state:
   figure is kept. Host build (v23854) of the same commit: `default_jsp`
   5.65 M / 194 k, `minimal_jsp` 1.65 M / 75.1 k.
 - **Installed JNEXT 1.5.0 (#316).** The budgets were run in the 1.5.1
-  source build; the installed 1.5.0, now the suite's JNEXT, gives the
+  source build; the installed 1.5.0, then the suite's JNEXT, gave the
   same figures to the T-state on container builds (2026-12-13):
   `default_jsp` and `minimal_jsp` of d9dd57e5 (same sources as b569c16a),
   and `minimal`, `mapgen`, `damage_mode` and `sub_bufs_48` of 4b345ca.
@@ -4585,7 +4585,7 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   an artifact. The plan's [V] facts were verified with 1.5.1 (a local
   source build, unreleased), and `JNEXT_VERSION` in `tests/Makefile` was
   1.5.1 until #316 pinned it to 1.5.0, the installed `jnext` and the
-  version CI installs, so neither the host nor CI prints the
+  version CI installs, so neither the host nor CI printed the
   version-mismatch `WARNING:`.
   The boot of `minimal` is identical on both (same frame and cycle for
   the same tape), and every tier passes with 1.5.0 against the references
@@ -4826,7 +4826,7 @@ Answers from the owner, 2026-12-05 (task 9) unless noted.
 
 | # | Question | Answer | Status |
 |---|---|---|---|
-| Q1 | Which JNEXT package/version does CI install and pin (Linux `.deb`/`.rpm`/flatpak exist)? | Answered by the phase 0 spike (task 3, §9): JNEXT 1.5.0, `jnext_1.5.0_ubuntu24.04_amd64.deb` from the GitHub release, pinned by version and SHA-256, installed with `apt-get` on the `ubuntu-24.04` runner host; since #316 the suite pins the installed 1.5.0, and every tier passes with it as with 1.5.1 (§9). | Settled |
+| Q1 | Which JNEXT package/version does CI install and pin (Linux `.deb`/`.rpm`/flatpak exist)? | Answered by the phase 0 spike (task 3, §9): JNEXT 1.5.0, `jnext_1.5.0_ubuntu24.04_amd64.deb` from the GitHub release, pinned by version and SHA-256, installed with `apt-get` on the `ubuntu-24.04` runner host; from #316 until 2027-01-01 the suite pinned the installed 1.5.0, with which every tier passed as with 1.5.1; since then 1.5.52 (§9). | Settled |
 | Q2 | Which SD-card image is the reference (it supplies the 48K/128K ROMs that the screen references depend on), and can CI provision exactly that image? | The image `jnext --sdcard-download-confirm` fetches, pinned by SHA-256 (`JNEXT_SD_SHA256`, §3.4), downloaded and cached in CI (§9); never committed. The spike (task 3) measured it: NextZXOS distribution 26.11a, `jnext-sdcard.img` with SHA-256 `5a787d8b…4c3c`, cached with `actions/cache` (§9). | Settled |
 | Q3 | Are small **test-only engine hooks** acceptable later (e.g. a `RAGE1_TEST` flag adding a non-inlined end-of-iteration marker)? The plan assumes **no engine changes** and works through user hooks, `rt` and symbols. | No engine changes in the test epic: no test hooks, no fixes; tests only. A confirmed engine defect gets a GitHub issue (sub-issue of #123) and its test is XFAIL with that issue number (`D-nn` until it exists). | Settled |
 | Q4 | JNEXT page size and bank mapping. | JNEXT pages are 8K; 128K bank *N* at 0xC000 is page 2N (0xC000–0xDFFF) and 2N+1 (0xE000–0xFFFF) (§3.6). | Settled |
