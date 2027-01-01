@@ -7,6 +7,9 @@ metadata.
 BTILEGEN receives as arguments one or more PNG files, which are supposed to
 contain tile data (that is, tiles drawn according to a 8x8 grid).
 
+The BTILEs are written with a PNG_DATA line, or with CPC_PNG_DATA (art in
+the colours of the CPC) if the option `--cpc-colors` is given.
+
 An associated TILEDEF file is expected to exist in the same directory of the
 PNG file, but with .tiledef extension (e.g.  `town_tiles.png` ->
 `town_tiles.tiledef`). The TILEDEF file contains one line per BTILE, with

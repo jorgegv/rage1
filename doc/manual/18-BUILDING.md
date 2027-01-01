@@ -496,7 +496,7 @@ them for you.
 | Tool | What it does |
 |---|---|
 | `mapgen.pl` | makes the screens from a PNG with the whole map: see [MAPGEN](15-MAPGEN.md) |
-| `btilegen.pl <png>...` | makes BTiles from a PNG with many tiles and the `.tiledef` file beside it, that says where each one is ([BTILEGEN.md](../design/BTILEGEN.md)) |
+| `btilegen.pl [--cpc-colors] <png>...` | makes BTiles from a PNG with many tiles and the `.tiledef` file beside it, that says where each one is ([BTILEGEN.md](../design/BTILEGEN.md)) |
 | `tileset-mirror.sh -h\|-v <png>` | mirrors a PNG of tiles and its `.tiledef` |
 | `tileset-rotate.sh -r\|-l <png>` | turns them to the right or to the left |
 | `itemgen.pl` | makes the patches that put items on the screens, and take them when the hero arrives at a place, from a list of one line for each item. The start of the file explains it |

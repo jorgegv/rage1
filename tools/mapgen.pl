@@ -19,6 +19,7 @@ use lib "$FindBin::Bin/../lib";
 
 require RAGE::PNGFileUtils;
 require RAGE::BTileUtils;
+use RAGE::Datagen::CpcColours qw( fw_of_rgb rgb_of_fw is_cpc_rgb );
 
 use Data::Dumper;
 use File::Basename qw( basename );
@@ -53,6 +54,7 @@ my $minimum_coalesceable_tiny_btiles = 6;
 my $use_tileset_cache;
 my $update_tileset_cache;
 my $tileset_cache_file = 'mapgen-tileset-cache.gz';
+my $cpc_colors;
 
 # global variables
 my %map_crumb_types;
@@ -78,6 +80,7 @@ my %map_crumb_types;
         "use-tileset-cache"		=> \$use_tileset_cache,		# optional
         "update-tileset-cache"		=> \$update_tileset_cache,	# optional
         "tileset-cache-file:s"		=> \$tileset_cache_file,	# optional
+        "cpc-colors"			=> \$cpc_colors,		# optional, default false
     )
     and ( scalar( @ARGV ) >= 2 )
     and defined( $screen_cols )
@@ -114,13 +117,15 @@ Optional:
     --use-tileset-cache			Use a previously built tileset cache file if present
     --update-tileset-cache		Force an update of the tileset cache file after creating the BTILE lists
     --tileset-cache-file		Specify an alternate tileset cache (default: mapgen-tileset-cache.gz)
+    --cpc-colors			The map and the tilesets are CPC art, in any of the 27 CPC colors: BTILEs are written with CPC_PNG_DATA
 
 The ranges are those of the largest screen, 80x25 cells (CPC mode 2).  The
 screens of the map must fit in the Game Area of each machine that uses it:
 32x24 cells at most on the ZX, and 40x25, 80x25 or 20x25 on the CPC in modes
 1, 2 or 0
 
-Colors are specified as RRGGBB (RGB components in hex notation), and must be one of the 15 ZX colors
+Colors are specified as RRGGBB (RGB components in hex notation), and must be one of the 15 ZX colors,
+or of the 27 CPC colors with --cpc-colors (components 00, 80 and FF)
 
 EOF_HELP
 ;
@@ -151,14 +156,25 @@ my $hotzone_min_overlap = 5;
 ( $auto_hotzone_width >= $hotzone_min_overlap ) or
     die "--auto-hotzone-width must be $hotzone_min_overlap or more: the hero is not over a narrower HOTZONE\n";
 
-# the colors are compared with those of the map, which are converted to ZX
-# colors, in capitals
-$hotzone_color = uc( $hotzone_color );
-$auto_hotzone_bgcolor = uc( $auto_hotzone_bgcolor ) if defined( $auto_hotzone_bgcolor );
-is_zx_color( $hotzone_color ) or
-    die "--hotzone-color must be one of the 15 ZX colors, as RRGGBB with components 00 and C0, or 00 and FF\n";
-not defined( $auto_hotzone_bgcolor ) or is_zx_color( $auto_hotzone_bgcolor ) or
-    die "--auto-hotzone-bgcolor must be one of the 15 ZX colors, as RRGGBB with components 00 and C0, or 00 and FF\n";
+# the coalesced BTILEs are in no file, and CPC_PNG_DATA is a piece of one
+( $cpc_colors and $coalesce_tiny_btiles ) and
+    die "--coalesce-tiny-btiles can not be used with --cpc-colors: the art of each BTILE must be in a tileset. Define larger BTILEs in the .tiledef files, or use --auto-tileset-btiles\n";
+
+# returns a color of the command line as those of the map, which are converted
+# to ZX or CPC colors, in capitals
+sub color_option {
+    my ( $option, $color ) = @_;
+    if ( $cpc_colors ) {
+        is_cpc_rgb( $color ) or
+            die "$option must be one of the 27 CPC colors, as RRGGBB with components 00, 80 and FF\n";
+        return rgb_of_fw( fw_of_rgb( $color ) );
+    }
+    is_zx_color( uc( $color ) ) or
+        die "$option must be one of the 15 ZX colors, as RRGGBB with components 00 and C0, or 00 and FF\n";
+    return uc( $color );
+}
+$hotzone_color = color_option( '--hotzone-color', $hotzone_color );
+$auto_hotzone_bgcolor = color_option( '--auto-hotzone-bgcolor', $auto_hotzone_bgcolor ) if defined( $auto_hotzone_bgcolor );
 
 # continue
 
@@ -227,7 +243,48 @@ print "Loading BTILEs...\n";
 #     the BTILE list.  There may be more than one BTILE with the same
 #     top-left cell, so this should be handled with a listref
 #   - The hash of the cell is the 'hexdump' field, which is just the
-#     concatenation of the 8 bytes plus the attr byte, all in hex form
+#     concatenation of the 8 bytes plus the attr byte, all in hex form.
+#     With --cpc-colors, it is the color of each of the 64 pixels, a
+#     character for each one
+
+# the hash of a background cell, all black
+my $background_hash = '0' x ( $cpc_colors ? 64 : 18 );
+
+# loads a PNG, with its colors converted to those of the ZX or the CPC
+my %cpc_color_char;	# CPC color, as RRGGBB => character in the cell hashes
+sub load_art_png {
+    my $file = shift;
+    my $png = load_png_file( $file ) or
+        die "** Error: could not load PNG file $file\n";
+    if ( not $cpc_colors ) {
+        map_png_colors_to_zx_colors( $png );
+        return $png;
+    }
+    my %cpc_color;	# color in the PNG => CPC color
+    foreach my $line ( @$png ) {
+        $_ = ( $cpc_color{ $_ } //= rgb_of_fw( fw_of_rgb( $_ ) ) ) foreach @$line;
+    }
+    warn sprintf( "** WARNING: %s: color %s is not a CPC color (each component 00, 80 or FF), taken as %s\n",
+        $file, uc( $_ ), $cpc_color{ $_ } ) foreach ( grep { not is_cpc_rgb( $_ ) } sort keys %cpc_color );
+    return $png;
+}
+
+# returns the 2-D array of cell data of a PNG, or of a part of it, as
+# png_get_all_cell_data
+sub get_all_cell_data {
+    my ( $png, $row, $col, $width, $height ) = @_;
+    return png_get_all_cell_data( @_ ) if not $cpc_colors;
+    ( $row, $col, $width, $height ) = ( 0, 0, png_get_width_cells( $png ), png_get_height_cells( $png ) )
+        if not defined( $row );
+    return [ map {
+        my $y = $_ * 8;
+        [ map {
+            my $x = $_ * 8;
+            { hexdump => join( '', map { $cpc_color_char{ $_ } //= ( 0 .. 9, 'A' .. 'Q' )[ fw_of_rgb( $_ ) ] }
+                map { @{ $png->[ $_ ] }[ $x .. $x + 7 ] } ( $y .. $y + 7 ) ) }
+        } ( $col .. $col + $width - 1 ) ]
+    } ( $row .. $row + $height - 1 ) ];
+}
 
 sub is_background_btile {
     my $btile_data = shift;
@@ -235,8 +292,7 @@ sub is_background_btile {
         foreach my $val ( @$rows ) {
             # return immediately when we find something non-bg
             return undef
-                # background is 8 zero bytes (ignore the 9th, it's the attribute)
-                if ( $val->{'hexdump'} !~ '^0000000000000000' );
+                if ( $val->{'hexdump'} ne $background_hash );
         }
     }
     # everything was bg, return true
@@ -269,14 +325,14 @@ sub generate_btiles {
     # of the same graphics, which would be an obstacle (#498)
     foreach my $tiledef ( grep { is_matched_whole_at_any_size( $_->{'default_type'} ) } @$tiledefs ) {
         next if ( $tiledef->{'cell_width'} * $tiledef->{'cell_height'} > 1 );
-        $cell_seen{ png_get_all_cell_data( $png, $tiledef->{'cell_row'}, $tiledef->{'cell_col'}, 1, 1 )->[0][0]{'hexdump'} }++;
+        $cell_seen{ get_all_cell_data( $png, $tiledef->{'cell_row'}, $tiledef->{'cell_col'}, 1, 1 )->[0][0]{'hexdump'} }++;
     }
 
     # first generate btiles for the individual 8x8 cells, as a fallback
     foreach my $r ( 0 .. png_get_height_cells( $png ) - 1 ) {
         foreach my $c ( 0 .. png_get_width_cells( $png ) - 1 ) {
             # get all cell data for the btile
-            my $btile_data = png_get_all_cell_data( $png, $r, $c, 1, 1 );
+            my $btile_data = get_all_cell_data( $png, $r, $c, 1, 1 );
 
             next if ( $cell_seen{ $btile_data->[0][0]{'hexdump'} } || 0 );
             $cell_seen{ $btile_data->[0][0]{'hexdump'} }++;
@@ -311,7 +367,7 @@ sub generate_btiles {
             not is_matched_whole_at_any_size( $tiledef->{'default_type'} ) );
 
         # get all cell data for the btile
-        my $btile_data = png_get_all_cell_data(
+        my $btile_data = get_all_cell_data(
             $png,
             $tiledef->{'cell_row'},
             $tiledef->{'cell_col'},
@@ -351,7 +407,7 @@ sub generate_btiles {
                     foreach my $cur_row ( $tiledef->{'cell_row'} .. ( $tiledef->{'cell_row'} + $height - $cur_height ) ) {
                         foreach my $cur_col ( $tiledef->{'cell_col'} .. ( $tiledef->{'cell_col'} + $width - $cur_width ) ) {
                             my $btile_name = sprintf("%s_r%03dc%03dw%03dh%03d",$file_prefix,$cur_row,$cur_col,$cur_width,$cur_height);
-                            my $btile_data = png_get_all_cell_data( $png, $cur_row, $cur_col, $cur_width, $cur_height );
+                            my $btile_data = get_all_cell_data( $png, $cur_row, $cur_col, $cur_width, $cur_height );
                             if ( not is_background_btile( $btile_data ) ) {
                                 my $btile = {
                                     name		=> $btile_name,
@@ -410,6 +466,13 @@ if ( $use_tileset_cache ) {
         while ( not $error and my $line = <CACHE> ) {
             my $VAR1;
             if ( defined( $line ) and eval $line ) {
+                # the hash of a cell is not the same with and without --cpc-colors
+                if ( length( $VAR1->{'cell_data'}[0][0]{'hexdump'} ) != length( $background_hash ) ) {
+                    warn sprintf( "** Warning: %s was made %s --cpc-colors, it is not used\n",
+                        $tileset_cache_file, ( $cpc_colors ? 'without' : 'with' ) );
+                    $error++;
+                    last;
+                }
                 add_btile_to_all_btiles_list( $VAR1 );
             } else {
                 warn "** Warning: data format invalid in $tileset_cache_file line $line_count\n";
@@ -437,10 +500,8 @@ if ( not $tilesets_were_preloaded ) {
     # process all PNG Btile files
     foreach my $png_file ( @btile_files ) {
 
-        # load the PNG and convert it to the ZX Spectrum color palette
-        my $png = load_png_file( $png_file ) or
-            die "** Error: could not load PNG file $png_file\n";
-        map_png_colors_to_zx_colors( $png );
+        # load the PNG and convert its colors
+        my $png = load_art_png( $png_file );
 
         # get all the tiledefs for the file
         my $tiledefs = btile_read_png_tiledefs( $png_file );
@@ -473,6 +534,13 @@ if ( not $tilesets_were_preloaded ) {
         foreach my $btile ( generate_btiles( $png, $tiledefs, $png_file, $prefix ) ) {
             add_btile_to_all_btiles_list( $btile );
             $tile_count++;
+        }
+
+        # CPC_PNG_DATA has no rotation nor mirror, so the rotated and mirrored
+        # graphics must be in a tileset
+        if ( $cpc_colors ) {
+            printf "-- File %s: read %d BTILEs\n", $png_file, $tile_count;
+            next;
         }
 
         # config: r0mv
@@ -620,11 +688,8 @@ print "Processing Main Map...\n";
 #   - Get the full list of cell data for it
 #   - Process the MAPDEF file if it exists and get the screen metadata
 
-# load the PNG and convert it to the ZX Spectrum color palette
-my $main_map_png = load_png_file( $map_png_file ) or
-    die "** Error: could not load PNG file $map_png_file\n";
-
-map_png_colors_to_zx_colors( $main_map_png );
+# load the PNG and convert its colors
+my $main_map_png = load_art_png( $map_png_file );
 
 # Make sure the map PNG has valid dimensions
 my $map_height = scalar( @$main_map_png );
@@ -655,7 +720,7 @@ printf "-- Main Map has %d rows of %d screens each\n",
     $map_screen_rows, $map_screen_cols;
 
 # load cell data from PNG
-my $main_map_cell_data = png_get_all_cell_data( $main_map_png );
+my $main_map_cell_data = get_all_cell_data( $main_map_png );
 
 # this variable holds the screen metadata from the MAPDEF file. Initially undef for all screens.
 my $screen_metadata;
@@ -846,6 +911,24 @@ sub is_hotzone_cell {
     return 1;
 }
 
+# With --cpc-colors, the rotated and mirrored graphics are not BTILEs: one
+# drawn only in the hotzone color and black must not be taken for a hotzone.
+# This has the hashes of those cells, in their 8 positions
+my %turned_hotzone_cell;
+if ( $cpc_colors ) {
+    my $hotzone_char = $cpc_color_char{ $hotzone_color } // '';
+    foreach my $hash ( map { map { $_->{'hexdump'} } map { @$_ } @{ $_->{'cell_data'} } } @all_btiles ) {
+        next if ( $hash eq $background_hash or $hash !~ /^[0$hotzone_char]+$/ or $turned_hotzone_cell{ $hash } );
+        my @pixels = split( //, $hash );
+        foreach ( 1 .. 4 ) {
+            @pixels = map { my $x = $_; map { $pixels[ $_ * 8 + $x ] } 0 .. 7 } 0 .. 7;		# swap rows and columns
+            $turned_hotzone_cell{ join( '', @pixels ) }++;
+            @pixels = map { my $y = $_; @pixels[ $y * 8 .. $y * 8 + 7 ] } reverse 0 .. 7;	# mirror
+            $turned_hotzone_cell{ join( '', @pixels ) }++;
+        }
+    }
+}
+
 print "Identifying BTILEs in Main Map...\n";
 
 # walk the screen array
@@ -888,12 +971,13 @@ foreach my $screen_row ( 0 .. ( $map_screen_rows - 1 ) ) {
                 # are marked as checked here; any other cell is marked as
                 # checked only when a BTILE matches it
                 $checked_cells->[ $global_cell_row ][ $global_cell_col ]++
-                    if ( ( $top_left_cell_hash eq '000000000000000000' ) or
-                        is_hotzone_cell( $main_map_png, $global_cell_row, $global_cell_col ) );
+                    if ( ( $top_left_cell_hash eq $background_hash ) or
+                        ( is_hotzone_cell( $main_map_png, $global_cell_row, $global_cell_col ) and
+                            not $turned_hotzone_cell{ $top_left_cell_hash } ) );
 
                 # skip if it is a background tile
 #                $debug and printf( "++   TOP_LEFT_HASH:%s\n", $top_left_cell_hash );
-                next if ( $top_left_cell_hash eq '000000000000000000' );
+                next if ( $top_left_cell_hash eq $background_hash );
 
                 # if there are one or more btiles with that cell hash as its
                 # top-left, try to match all btiles from the list.
@@ -1306,13 +1390,16 @@ my @non_checked_cells;
 foreach my $r ( 0 .. ( $map_rows - 1 ) ) {
     foreach my $c ( 0 .. ( $map_cols - 1 ) ) {
         if ( not $checked_cells->[ $r ][ $c ] ) {
-            push @non_checked_cells, sprintf( "  Cell (%d,%d) (pixel x=%d,y=%d) matches no BTILE", $r, $c, $c * 8, $r * 8 );
+            push @non_checked_cells, sprintf( "  Cell (%d,%d) (pixel x=%d,y=%d) matches no BTILE", $r, $c, $c * 8, $r * 8 ) .
+                ( $turned_hotzone_cell{ $main_map_cell_data->[ $r ][ $c ]{'hexdump'} } ?
+                    ', only a rotated or mirrored one. If it is a HOTZONE, use a --hotzone-color that is in no tileset' : '' );
         }
     }
 }
 if ( scalar( @non_checked_cells ) ) {
     die "** Error: The following main map cells (row,col) could not be identified as BTILEs:\n" .
-        join( "\n", @non_checked_cells ) . "\n";
+        join( "\n", @non_checked_cells ) . "\n" .
+        ( $cpc_colors ? "With --cpc-colors, the rotated and mirrored graphics must be in a tileset too: tools/tileset-rotate.sh and tools/tileset-mirror.sh make one\n" : '' );
 }
 
 # now count the number of btiles identified by screen, we will need it when
@@ -2358,7 +2445,8 @@ foreach my $btile_data ( grep { $_->{'used_in_screen'} } @all_btiles ) {
     # print pixel and attr data
     if ( defined( $btile_data->{'png_file'} ) ) {
         # it may come from a PNG file
-        printf GDATA "\tPNG_DATA\tFILE=%s XPOS=%d YPOS=%d WIDTH=%d HEIGHT=%d %s %s %s\n",
+        printf GDATA "\t%s\tFILE=%s XPOS=%d YPOS=%d WIDTH=%d HEIGHT=%d %s %s %s\n",
+            ( $cpc_colors ? 'CPC_PNG_DATA' : 'PNG_DATA' ),
             $btile_data->{'png_file'},
             ( map { $btile_data->{$_} * 8 } qw( cell_col cell_row cell_width cell_height ) ),
             ( defined( $btile_data->{'png_rotate'} ) ? sprintf('PNG_ROTATE=%d',$btile_data->{'png_rotate'}) : '' ),

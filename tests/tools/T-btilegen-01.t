@@ -85,6 +85,14 @@ is( join( "\n", @bad ), '', 'golden: each block is its tiledef line in cells x 8
 
 $res = btilegen( $arg, $arg );
 is( $res->{'out'}, $golden x 2, 'two PNG arguments: the BTILEs of each, in order' );
+# --cpc-colors (#551): the same BTILEs, as CPC art
+$res = btilegen( '--cpc-colors', $arg );
+is( $res->{'status'}, 0, '--cpc-colors: exit 0' ) or diag( $res->{'err'} );
+( my $zx = $res->{'out'} ) =~ s/^(\s+)CPC_PNG_DATA /$1PNG_DATA /mg;
+is( $zx, $golden, '--cpc-colors: the same output, with CPC_PNG_DATA' );
+unlike( $res->{'out'}, qr/^\s*PNG_DATA\b/m, '--cpc-colors: no PNG_DATA' );
+$res = btilegen( '--other', $arg );
+isnt( $res->{'status'}, 0, 'unknown option: non-zero exit' );
 $res = btilegen();
 isnt( $res->{'status'}, 0, 'no arguments: non-zero exit' );
 like( $res->{'err'}, qr/^usage: btilegen\.pl/, 'no arguments: usage' );
