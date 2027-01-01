@@ -4082,7 +4082,7 @@ copy them). The run, with no wait on game state:
 `tests/soak/run.sh`; `make test-full` runs it last, after `test-perf` and
 `test-coverage`, with `JNEXT_COVERAGE=0` (no coverage export). In the
 nightly CI its games build in the `build` job (`BUILD_ONLY=1`) and it runs
-in its own `soak` job (`NOBUILD=1`, five shards, 120-minute limit each), in parallel with
+in its own `soak` job (`NOBUILD=1`, two shards, 120-minute limit each), in parallel with
 `emu` (§9 "`test-full` as built"). Files: `tests/soak/run.sh`, `soak.jds`,
 `gen-input.pl` and `test.conf` (`SEED=1`, `START=1`, `FRAMES=30000`,
 `XFAIL`). The runner sources `tests/lib/run-integration.sh` and reuses the
@@ -4485,11 +4485,11 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     the previous one failed; uploads `tests/results/` minus every `jnext/`
     as `test-full-results`.
   - `soak` (host, task 43, #166; runs unless cancelled, in parallel with
-    `emu`, five shards, `timeout-minutes: 120` each): the same setup as `emu` except that it
+    `emu`, two shards (five until 2027-01-01), `timeout-minutes: 120` each): the same setup as `emu` except that it
     does not save the card to the cache (`emu` does; two saves of one key
-    would race), then `NOBUILD=1 make test-soak SHARD=i/5`; uploads
+    would race), then `NOBUILD=1 make test-soak SHARD=i/2`; uploads
     `tests/results/soak/` minus every `jnext/` as `test-full-soak-results-<i>`.
-    In one job the soak took about 3 h, too long to add to `emu`.
+    In one job the soak took about 3 h with JNEXT 1.5.0, too long to add to `emu`.
   - `cpc` (container, #426; in parallel with the others, needs none,
     `timeout-minutes: 180` per job): tier C (§7a), all the cpc464 and
     cpc6128 scenarios, the tape ones included (#437), in a matrix of

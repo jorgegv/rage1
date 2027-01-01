@@ -12,7 +12,7 @@
 #          the host (NOBUILD=1);
 #   soak:  P-05, the random-input soak (make test-soak, task 43, 16 min in
 #          all), in JNEXT on the host (NOBUILD=1), in parallel with emu;
-#          a matrix of five jobs, 3 or 4 games each; its game builds are in
+#          a matrix of two jobs, 8 games each; its game builds are in
 #          build (BUILD_ONLY=1).
 #   cpc:   tier C (make test-cpc, #426), the CPC games in Caprice32, in the
 #          pinned container, on its own (it needs no JNEXT); a matrix of
@@ -242,17 +242,17 @@ jobs:
           if-no-files-found: warn
 
   soak:
-    name: P-05 soak in JNEXT (${{ matrix.shard }} of 5)
+    name: P-05 soak in JNEXT (${{ matrix.shard }} of 2)
     needs: build
     # also after a failed build: the soak then accounts it as CASE B-01 FAIL
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    # about 12 min a game here
+    # about 1 min a game here
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2]
     steps:
 
       - name: Checkout RAGE1 repo
@@ -304,10 +304,10 @@ jobs:
           echo "$JNEXT_SD_SHA256  $HOME/jnext-card/jnext-sdcard.img" | sha256sum -c -
 
       # no cache save here: emu saves the card (two jobs saving one key would race)
-      - name: P-05 soak (NOBUILD=1 make test-soak SHARD=${{ matrix.shard }}/5)
+      - name: P-05 soak (NOBUILD=1 make test-soak SHARD=${{ matrix.shard }}/2)
         run: |
           export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
-          NOBUILD=1 make test-soak SHARD=${{ matrix.shard }}/5
+          NOBUILD=1 make test-soak SHARD=${{ matrix.shard }}/2
 
       - name: Upload soak results (never the card)
         if: always()
