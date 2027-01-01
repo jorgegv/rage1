@@ -315,7 +315,7 @@ dispatch_png_asset_handling( $ctx, $platform, $function_name, @args )
 ```
 
 * `$ctx` is datagen's state (`RAGE::Datagen::Context`); the dispatcher
-  reads the game's `CPC_MODE` and `COLOR` from `$ctx->{game_config}`.
+  does not read it now.
 * `$platform` is the value resolved from the `PLATFORM` directive in
   `game_config/*.gdata` (see "`PLATFORM` and `ZX_TARGET`"
   above); the parser passes `$ctx->{game_config}->{'platform'}`
