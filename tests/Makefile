@@ -9,7 +9,7 @@
 ################################################################################
 
 # JNEXT version the suite runs with, the installed jnext (§3.4, #316); jnext.sh warns on a mismatch
-JNEXT_VERSION		= 1.5.0
+JNEXT_VERSION		= 1.5.52
 export JNEXT_VERSION
 
 TESTS_DIR		= tests

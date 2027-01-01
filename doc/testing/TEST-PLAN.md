@@ -523,7 +523,7 @@ P-04; task 44). A signal to `jnext.sh` is passed on to JNEXT.
   version produces a warning in the summary (results may legitimately
   differ): `jnext.sh` writes a `WARNING:` line to `jnext.out` when it
   differs from `$JNEXT_VERSION`. The pinned version is the installed
-  `jnext`, 1.5.0, the release CI installs (#316). Several versions may be
+  `jnext`, 1.5.52, the release CI installs (1.5.0 until 2027-01-01, #316). Several versions may be
   installed (on the development host, a JNEXT source build besides
   `/usr/bin/jnext`), so the runner always prints which binary and version
   it used.
@@ -3969,7 +3969,7 @@ copy them). The run, with no wait on game state:
   figure is kept. Host build (v23854) of the same commit: `default_jsp`
   5.65 M / 194 k, `minimal_jsp` 1.65 M / 75.1 k.
 - **Installed JNEXT 1.5.0 (#316).** The budgets were run in the 1.5.1
-  source build; the installed 1.5.0, now the suite's JNEXT, gives the
+  source build; the installed 1.5.0, then the suite's JNEXT, gave the
   same figures to the T-state on container builds (2026-12-13):
   `default_jsp` and `minimal_jsp` of d9dd57e5 (same sources as b569c16a),
   and `minimal`, `mapgen`, `damage_mode` and `sub_bufs_48` of 4b345ca.
@@ -4145,7 +4145,9 @@ slightly slower than real time (30 000 frames = 600 s), so the 13 games
 take 3.3 to 3.5 h in sequence. That fits a nightly job but not a pull
 request job; per-game parallel runs would cut it. Its own CI job keeps it
 out of `emu`'s 6 h budget; on a runner the 16 games take 455 to 988 s
-each, with JNEXT 1.5.0 (§9 "`test-full` as built").
+each, with JNEXT 1.5.0 (§9 "`test-full` as built"). With JNEXT 1.5.52,
+where the script rules that do not fire cost nothing, they take 49 to 76 s
+each, 16 min in all, with the same verdicts (run 53186775820).
 
 Mutants, each in a scratch copy, seed 1: `active_bullets += 3` in
 `bullet_add()` (banked `bullet.c`) fails `P-05-bullets` on `minimal` at
@@ -4419,7 +4421,7 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     `continue-on-error`, so that a missing artifact leaves its builds
     missing, which the NOBUILD=1 runs account as `CASE B-01 FAIL`, instead
     of skipping both tiers), installs the pinned
-    JNEXT 1.5.0 `.deb` (SHA-256 checked), restores the SD card from
+    JNEXT 1.5.52 `.deb` (SHA-256 checked), restores the SD card from
     `actions/cache` (key `jnext-sdcard-<SHA-256>`) or fetches it with
     `jnext --sdcard-download-confirm`, checks its SHA-256 before it is
     saved to the cache, then runs `NOBUILD=1 make test-units` and, even if
@@ -4427,7 +4429,7 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     and `JNEXT_SD_SHA256` set. `tests/results/` minus every `jnext/`
     directory (the per-run `JNEXT_CONFIG_DIR`, where the card's hard link
     lives during a run) is uploaded as `test-emu-results` on every run.
-    1.5.0 is the pinned `JNEXT_VERSION` (#316), so jnext.sh prints no
+    1.5.52 is the pinned `JNEXT_VERSION`, so jnext.sh prints no
     version `WARNING:` (see **JNEXT** below).
   - Either tier failing fails its step and the workflow.
   Today's sets: tier U `collision` `base@48:sp1`, tier I `I-minimal-boot`
@@ -4459,7 +4461,9 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   second waiting for a free runner (GitHub gives an account 20 at a time).
   With `variants` in two jobs (run 53157325399, one failed check, the message
   of B-21 before #536): they took 38 and 41 min, `build` 29 to 66, `cpc` 24
-  to 56, `emu` 10, `soak` 29 to 47, and the whole run 1 h 55 min:
+  to 56, `emu` 10, `soak` 29 to 47, and the whole run 1 h 55 min.
+  With JNEXT 1.5.52 (run 53186775820, all passed): `build` 33 to 61 min,
+  `cpc` 17 to 50, `emu` 11, `soak` 3 to 4, and the whole run 1 h 19 min:
   - `build` (container), seven shards: `native` (`PART=native make test-build`,
     `make test-tools`), `variants-1` and `-2` (`PART=variants BUILD_ONLY=1
     FULL=1 SHARD=i/2 make test-build`; one job until 2027-01-01, 57 to
@@ -4571,25 +4575,30 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   T-cov-01 was planned to run datagen in the shared `build/`; as built
   (#144) it stages and runs datagen in a temporary directory, so it does
   not keep tier T from running concurrently with a build.
-- **JNEXT** (Q1): the v1.5.0 release of `jorgegv/jnext` has Ubuntu 24.04
+- **JNEXT** (Q1): the releases of `jorgegv/jnext` have Ubuntu 24.04
   and 26.04 `.deb`s, Fedora 44/45 `.rpm`s, a flatpak, and macOS, Windows,
-  source and web builds. CI installs `jnext_1.5.0_ubuntu24.04_amd64.deb`,
+  source and web builds. CI installs `jnext_1.5.52_ubuntu24.04_amd64.deb`,
   pinned by version and SHA-256
-  (`adcf78ff31e9f415abacb82577e689e5fb9b70273184afdc5aae405cdd1e25b7`),
+  (`88912fccb107aebb202954ae5675cf68836c8b432c713bfd283d8b4201333cc1`; 1.5.0
+  until 2027-01-01, whose debugger script rules that did not fire slowed the
+  emulation down),
   with `apt-get install` on the `ubuntu-24.04` runner host (named, not
   `ubuntu-latest`, so the package keeps matching the OS). The game is built
   in the RAGE1 container (`fedora:latest`, no Fedora release guaranteed) by
   a separate job, and the TAP and the map files reach the JNEXT job as
   an artifact. The plan's [V] facts were verified with 1.5.1 (a local
   source build, unreleased), and `JNEXT_VERSION` in `tests/Makefile` was
-  1.5.1 until #316 pinned it to 1.5.0, the installed `jnext` and the
-  version CI installs, so neither the host nor CI prints the
+  1.5.1 until #316 pinned it to 1.5.0, then the installed `jnext` and the
+  version CI installed, so neither the host nor CI printed the
   version-mismatch `WARNING:`.
   The boot of `minimal` is identical on both (same frame and cycle for
   the same tape), and every tier passes with 1.5.0 against the references
-  and budgets made with 1.5.1 (#316).
+  and budgets made with 1.5.1 (#316). To move to another release, change
+  `JNEXT_VERSION` in `tests/Makefile`, the four `JNEXT_*` pins of
+  `test-emu.yaml` and of `test-full.yaml`, and check that
+  `--sdcard-download-confirm` still makes the same card.
 - **SD card** (Q2): the reference is the image `jnext
-  --sdcard-download-confirm` makes: JNEXT 1.5.0 and 1.5.1 both download
+  --sdcard-download-confirm` makes: JNEXT 1.5.0, 1.5.1 and 1.5.52 download
   `https://www.specnext.com/distro/26.11a/sn-emulator-26.11a.zip` and patch
   it into `jnext-sdcard.img` (1 GB), SHA-256
   `5a787d8be10453f3b142c8afe8c4f99041a953fae6f9eb7465b97e9857154c3c`
@@ -4821,7 +4830,7 @@ Answers from the owner, 2026-12-05 (task 9) unless noted.
 
 | # | Question | Answer | Status |
 |---|---|---|---|
-| Q1 | Which JNEXT package/version does CI install and pin (Linux `.deb`/`.rpm`/flatpak exist)? | Answered by the phase 0 spike (task 3, §9): JNEXT 1.5.0, `jnext_1.5.0_ubuntu24.04_amd64.deb` from the GitHub release, pinned by version and SHA-256, installed with `apt-get` on the `ubuntu-24.04` runner host; since #316 the suite pins the installed 1.5.0, and every tier passes with it as with 1.5.1 (§9). | Settled |
+| Q1 | Which JNEXT package/version does CI install and pin (Linux `.deb`/`.rpm`/flatpak exist)? | Answered by the phase 0 spike (task 3, §9): JNEXT 1.5.0, `jnext_1.5.0_ubuntu24.04_amd64.deb` from the GitHub release, pinned by version and SHA-256, installed with `apt-get` on the `ubuntu-24.04` runner host; from #316 until 2027-01-01 the suite pinned the installed 1.5.0, with which every tier passed as with 1.5.1; since then 1.5.52 (§9). | Settled |
 | Q2 | Which SD-card image is the reference (it supplies the 48K/128K ROMs that the screen references depend on), and can CI provision exactly that image? | The image `jnext --sdcard-download-confirm` fetches, pinned by SHA-256 (`JNEXT_SD_SHA256`, §3.4), downloaded and cached in CI (§9); never committed. The spike (task 3) measured it: NextZXOS distribution 26.11a, `jnext-sdcard.img` with SHA-256 `5a787d8b…4c3c`, cached with `actions/cache` (§9). | Settled |
 | Q3 | Are small **test-only engine hooks** acceptable later (e.g. a `RAGE1_TEST` flag adding a non-inlined end-of-iteration marker)? The plan assumes **no engine changes** and works through user hooks, `rt` and symbols. | No engine changes in the test epic: no test hooks, no fixes; tests only. A confirmed engine defect gets a GitHub issue (sub-issue of #123) and its test is XFAIL with that issue number (`D-nn` until it exists). | Settled |
 | Q4 | JNEXT page size and bank mapping. | JNEXT pages are 8K; 128K bank *N* at 0xC000 is page 2N (0xC000–0xDFFF) and 2N+1 (0xE000–0xFFFF) (§3.6). | Settled |

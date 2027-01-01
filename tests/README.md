@@ -48,10 +48,10 @@ runs the tiers of `make test-full` with `FULL=1`.
 B-21 splits the same way: `BUILD_ONLY=1 FULL=1 make test-build` leaves the
 forced builds unbooted and `NOBUILD=1 FULL=1 make test-build` boots them.
 
-- JNEXT version the suite runs with: **1.5.0**, the installed `jnext`
-  and the release CI installs (`JNEXT_VERSION` in `tests/Makefile`; the
-  references and budgets made with the 1.5.1 source build give the same
-  results with it, #316).
+- JNEXT version the suite runs with: **1.5.52**, the installed `jnext`
+  and the release CI installs (`JNEXT_VERSION` in `tests/Makefile`; 1.5.0
+  until 2027-01-01). Before 1.5.51, debugger script rules that do not fire
+  slow the emulation down, the soak above all.
 - Reference SD card: the image that `jnext --sdcard-download-confirm`
   makes from the NextZXOS distribution `sn-emulator-26.11a.zip`,
   `jnext-sdcard.img` with SHA-256
