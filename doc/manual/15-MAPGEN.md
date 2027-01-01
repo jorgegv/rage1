@@ -129,7 +129,8 @@ does not read Tiled's own files: you export the map as a PNG image. The names be
    and `Use transparent color` is off.
 3. **Draw** on a tile layer. In the *Tilesets* view, drag over all the cells of a graphic, and place it
    with the *Stamp Brush* (`B`). `X` and `Y` mirror it, and `Z` rotates it: MAPGEN recognises it, but [not
-   with `--cpc-colors`](#the-colours-on-the-cpc). Leave the empty space without tiles: it is transparent in the image, and MAPGEN reads it as black.
+   with `--cpc-colors`](#the-colours-on-the-cpc). Leave the empty space without tiles: it is transparent in
+   the image, and MAPGEN reads it as black.
 4. **Export the image**: *File > Export As Image...*, to `game_data/png/map.png`, with `Use current
    zoom level` and `Draw tile grid` off. The image must have the exact size of the map: 72x32 tiles are
    576x256 pixels. A layer that is hidden in Tiled, for example one with the doors, is not in the image,
@@ -338,6 +339,9 @@ cd game_data/png
 ../../rage1/tools/tileset-mirror.sh -h tiles.png	# left and right, in tiles_mh.png (-v: up and down)
 ```
 
+- A graphic that is in no tileset is an error. One that has only bright green and black can look like a
+  hotzone. If you have graphics like that, choose another colour for the hotzones with `--hotzone-color`, one that
+  you don't use in any graphic.
 - `--coalesce-tiny-btiles` cannot be used with it, because its BTiles are in no tileset. [To save
   memory](#to-save-memory), put larger BTiles in the `.tiledef`, or use `--auto-tileset-btiles`.
 - `--hotzone-color` and `--auto-hotzone-bgcolor` are among the 27 colours too.
@@ -521,9 +525,9 @@ rage1/tools/mapgen.pl --use-tileset-cache --update-tileset-cache (the other opti
 ```
 
 The first time, the file does not exist: you see a warning, MAPGEN does all the work, and writes it.
-The next times it reads it. **It does not notice that you changed a tileset or a `.tiledef`: delete
-the file when you do.** A file made with `--cpc-colors` is not used without it, nor the other way round: you see a
-warning.
+The next times it reads it. **It does not notice that you changed or added a tileset or a
+`.tiledef`: delete the file when you do.** A file made with `--cpc-colors` is not used without
+it, nor the other way round: you see a warning.
 
 ## BTILEGEN: only the BTiles
 

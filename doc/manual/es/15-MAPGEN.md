@@ -133,7 +133,8 @@ de Tiled 1.12, en inglés.
    transparent color` está desactivado.
 3. **Dibuja** en una capa de tiles. En la vista *Tilesets*, arrastra el ratón por todas las celdas de un
    gráfico, y colócalo con el *Stamp Brush* (`B`). `X` e `Y` lo reflejan, y `Z` lo gira: MAPGEN lo
-   reconoce, pero [no con `--cpc-colors`](#los-colores-en-el-cpc). Deja sin tiles el espacio vacío: en la imagen es transparente, y MAPGEN lo lee como negro.
+   reconoce, pero [no con `--cpc-colors`](#los-colores-en-el-cpc). Deja sin tiles el espacio
+   vacío: en la imagen es transparente, y MAPGEN lo lee como negro.
 4. **Exporta la imagen**: *File > Export As Image...*, a `game_data/png/map.png`, con `Use current zoom
    level` y `Draw tile grid` desactivados. La imagen tiene que tener el tamaño exacto del mapa: 72x32 tiles
    son 576x256 píxeles. Una capa que está oculta en Tiled, por ejemplo una con las puertas, no sale en la
@@ -344,6 +345,9 @@ cd game_data/png
 ../../rage1/tools/tileset-mirror.sh -h tiles.png	# izquierda y derecha, en tiles_mh.png (-v: arriba y abajo)
 ```
 
+- Un gráfico que no está en ningún tileset es un error. Uno que solo tiene verde brillante y negro puede parecer una
+  hotzone. Si tienes gráficos así, elige otro color para las hotzones con `--hotzone-color`, uno que no uses en
+  ningún gráfico.
 - `--coalesce-tiny-btiles` no se puede usar con ella, porque sus BTiles no están en ningún tileset. [Para ahorrar
   memoria](#para-ahorrar-memoria), pon BTiles más grandes en el `.tiledef`, o usa `--auto-tileset-btiles`.
 - `--hotzone-color` y `--auto-hotzone-bgcolor` también son de los 27 colores.
@@ -528,8 +532,9 @@ rage1/tools/mapgen.pl --use-tileset-cache --update-tileset-cache (the other opti
 ```
 
 La primera vez, el fichero no existe: ves un aviso, MAPGEN hace todo el trabajo, y lo escribe. Las
-siguientes veces lo lee. **No se da cuenta de que has cambiado un tileset o un `.tiledef`: borra el fichero
-cuando lo hagas.** Un fichero hecho con `--cpc-colors` no se usa sin esa opción, ni al revés: ves un aviso.
+siguientes veces lo lee. **No se da cuenta de que has cambiado o añadido un tileset o un
+`.tiledef`: borra el fichero cuando lo hagas.** Un fichero hecho con `--cpc-colors` no se usa sin
+esa opción, ni al revés: ves un aviso.
 
 ## BTILEGEN: solo los BTiles
 

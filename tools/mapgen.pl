@@ -911,6 +911,24 @@ sub is_hotzone_cell {
     return 1;
 }
 
+# With --cpc-colors, the rotated and mirrored graphics are not BTILEs: one
+# drawn only in the hotzone color and black must not be taken for a hotzone.
+# This has the hashes of those cells, in their 8 positions
+my %turned_hotzone_cell;
+if ( $cpc_colors ) {
+    my $hotzone_char = $cpc_color_char{ $hotzone_color } // '';
+    foreach my $hash ( map { map { $_->{'hexdump'} } map { @$_ } @{ $_->{'cell_data'} } } @all_btiles ) {
+        next if ( $hash eq $background_hash or $hash !~ /^[0$hotzone_char]+$/ or $turned_hotzone_cell{ $hash } );
+        my @pixels = split( //, $hash );
+        foreach ( 1 .. 4 ) {
+            @pixels = map { my $x = $_; map { $pixels[ $_ * 8 + $x ] } 0 .. 7 } 0 .. 7;		# swap rows and columns
+            $turned_hotzone_cell{ join( '', @pixels ) }++;
+            @pixels = map { my $y = $_; @pixels[ $y * 8 .. $y * 8 + 7 ] } reverse 0 .. 7;	# mirror
+            $turned_hotzone_cell{ join( '', @pixels ) }++;
+        }
+    }
+}
+
 print "Identifying BTILEs in Main Map...\n";
 
 # walk the screen array
@@ -954,7 +972,8 @@ foreach my $screen_row ( 0 .. ( $map_screen_rows - 1 ) ) {
                 # checked only when a BTILE matches it
                 $checked_cells->[ $global_cell_row ][ $global_cell_col ]++
                     if ( ( $top_left_cell_hash eq $background_hash ) or
-                        is_hotzone_cell( $main_map_png, $global_cell_row, $global_cell_col ) );
+                        ( is_hotzone_cell( $main_map_png, $global_cell_row, $global_cell_col ) and
+                            not $turned_hotzone_cell{ $top_left_cell_hash } ) );
 
                 # skip if it is a background tile
 #                $debug and printf( "++   TOP_LEFT_HASH:%s\n", $top_left_cell_hash );
@@ -1371,7 +1390,9 @@ my @non_checked_cells;
 foreach my $r ( 0 .. ( $map_rows - 1 ) ) {
     foreach my $c ( 0 .. ( $map_cols - 1 ) ) {
         if ( not $checked_cells->[ $r ][ $c ] ) {
-            push @non_checked_cells, sprintf( "  Cell (%d,%d) (pixel x=%d,y=%d) matches no BTILE", $r, $c, $c * 8, $r * 8 );
+            push @non_checked_cells, sprintf( "  Cell (%d,%d) (pixel x=%d,y=%d) matches no BTILE", $r, $c, $c * 8, $r * 8 ) .
+                ( $turned_hotzone_cell{ $main_map_cell_data->[ $r ][ $c ]{'hexdump'} } ?
+                    ', only a rotated or mirrored one. If it is a HOTZONE, use a --hotzone-color that is in no tileset' : '' );
         }
     }
 }

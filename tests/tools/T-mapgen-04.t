@@ -9,7 +9,8 @@
 #    piece of the tileset of its CPC_PNG_DATA) equals the map, and each BTILE
 #    has the type of its tile; without the option the pairs are confused;
 #  - a rotated or a mirrored tile is an error that names its cell, until the
-#    tileset that tileset-rotate.sh or tileset-mirror.sh makes is given;
+#    tileset that tileset-rotate.sh or tileset-mirror.sh makes is given, also
+#    if it is drawn only in the hotzone colour and black;
 #  - a colour that is not exact goes to the nearest one of the CPC, with one
 #    warning for each file and colour;
 #  - the colour options take the 27 CPC colours; --coalesce-tiny-btiles is an
@@ -168,6 +169,42 @@ for my $case ( [ 'rotated', 'copyRotate90', 'tileset-rotate.sh', '-r', 'tiles_rr
     is( $res->{'status'}, 0, "$what graphic in a tileset of $script: exit 0" ) or diag( $res->{'all'} );
     my ( $got ) = redraw( $dir );
     is( different( $got, $img ), 0, "$what graphic in a tileset of $script: the BTILEs placed draw the map" );
+}
+
+# a graphic of only the hotzone colour and black, in its 8 positions: only the
+# first one is in the tileset, and the others are not hotzones
+{
+    my $dir = new_dir();
+    my $set = new_image( 8, 8 );
+    my $green = $set->colorAllocate( 0, 255, 0 );
+    $set->filledRectangle( 0, 0, 7, 3, $green );
+    $set->filledRectangle( 0, 4, 3, 7, $green );
+    $set->filledRectangle( 0, 4, 1, 7, $set->colorAllocate( 0, 0, 0 ) );	# no symmetry
+    write_file( "$dir/game_data/png/grass.png", $set->png );
+    write_file( "$dir/game_data/png/grass.tiledef", "grass 0 0 1 1 obstacle\n" );
+    my $img = draw_map();
+    my $piece = $set;
+    for ( 0 .. 7 ) {
+        $piece = $piece->copyFlipHorizontal if $_ == 4;
+        $img->copy( $piece, 8 * ( $_ < 4 ? 1 + 2 * $_ : 11 + 2 * ( $_ - 4 ) ), 8 * ( $_ < 4 ? 6 : 1 ), 0, 0, 8, 8 );
+        $piece = $piece->copyRotate90;
+    }
+    write_file( "$dir/game_data/png/map.png", $img->png );
+    my $res = mapgen( $dir, '--cpc-colors', 'game_data/png/grass.png', @PNG );
+    isnt( $res->{'status'}, 0, 'turned graphics in the hotzone colour: non-zero exit' );
+    is( join( ' ', $res->{'err'} =~ /^  Cell \((\d+,\d+)\) \(pixel x=\d+,y=\d+\) matches no BTILE, only a rotated or mirrored one\. If it is a HOTZONE, use a --hotzone-color/mg ),
+        '1,11 1,13 1,15 1,17 6,3 6,5 6,7', 'turned graphics in the hotzone colour: all of them in the message, and not the one of the tileset' );
+
+    # the one of the tileset, and a hotzone that is not equal to it
+    $img = draw_map();
+    $img->copy( $set, 8, 8 * 6, 0, 0, 8, 8 );
+    $img->filledRectangle( 8 * 5, 8 * 6, 8 * 5 + 7, 8 * 6 + 7, $img->colorAllocate( 0, 255, 0 ) );
+    write_file( "$dir/game_data/png/map.png", $img->png );
+    $res = mapgen( $dir, '--cpc-colors', 'game_data/png/grass.png', @PNG );
+    is( $res->{'status'}, 0, 'a graphic and a hotzone in the hotzone colour: exit 0' ) or diag( $res->{'all'} );
+    my $s = slurp( "$dir/game_data/map/AutoScreen_000_000.gdata" );
+    like( $s, qr/^\tOBSTACLE\t.*BTILE=grass_r0_\S+.*ROW=7 COL=3\b/m, 'a graphic in the hotzone colour: the obstacle' );
+    is( join( ', ', $s =~ /^\tHOTZONE\t\S+\t(X=.*)$/mg ), 'X=56 Y=56 PIX_WIDTH=8 PIX_HEIGHT=8', 'a graphic in the hotzone colour: the hotzone only' );
 }
 
 ######## colours that are not exact
